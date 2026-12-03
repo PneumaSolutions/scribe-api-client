@@ -103,7 +103,12 @@ async fn ffi_join_start_conversion_and_events() {
                 None,
                 &topic,
                 "status",
-                serde_json::json!({"format": "pdf", "stage": "convert", "progress": 0.5}),
+                serde_json::json!({
+                    "format": "pdf",
+                    "stage": "convert",
+                    "progress": 0.5,
+                    "estimated_time_remaining": 42_000
+                }),
             )
             .await;
             send(
@@ -135,10 +140,12 @@ async fn ffi_join_start_conversion_and_events() {
             format,
             stage,
             progress,
+            estimated_time_remaining,
         } => {
             assert_eq!(format, OutputFormat::Pdf);
             assert_eq!(stage, Stage::Convert);
             assert!((progress - 0.5).abs() < f64::EPSILON);
+            assert_eq!(estimated_time_remaining, Some(42_000));
         }
         other => panic!("expected Status, got {other:?}"),
     }

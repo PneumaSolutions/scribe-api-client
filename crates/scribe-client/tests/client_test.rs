@@ -1138,7 +1138,10 @@ async fn document_file_returns_the_bytes_and_their_type() {
         .mount(&server)
         .await;
     let client = client_for(&server, valid_tokens());
-    let file = client.document_file("doc-1", "images/a%20b.png").await.unwrap();
+    let file = client
+        .document_file("doc-1", "images/a%20b.png")
+        .await
+        .unwrap();
     assert_eq!(file.data, b"png bytes".to_vec());
     assert_eq!(file.content_type.as_deref(), Some("image/png"));
 }
@@ -1148,7 +1151,14 @@ async fn document_file_refuses_a_path_out_of_the_documents_folder() {
     // No mocks: any request would get wiremock's 404, not NotFound's message.
     let server = MockServer::start().await;
     let client = client_for(&server, valid_tokens());
-    for path in ["", "../../account_info", "a/./b.png", "%2E%2E/x", "a%2Fb.png", "a//b.png"] {
+    for path in [
+        "",
+        "../../account_info",
+        "a/./b.png",
+        "%2E%2E/x",
+        "a%2Fb.png",
+        "a//b.png",
+    ] {
         let err = client.document_file("doc-1", path).await.unwrap_err();
         assert!(
             matches!(&err, ScribeError::NotFound { message } if message.contains("isn't a file")),

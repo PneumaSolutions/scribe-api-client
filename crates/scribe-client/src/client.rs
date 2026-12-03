@@ -955,6 +955,7 @@ impl ScribeClient {
 
 /// The path a document's [`reading_view`](ScribeClient::reading_view)
 /// gives as its `<base href>`, with a trailing slash.
+#[must_use]
 pub fn reading_view_files_path(document_id: &str) -> String {
     format!("/api/documents/{document_id}/files/")
 }
