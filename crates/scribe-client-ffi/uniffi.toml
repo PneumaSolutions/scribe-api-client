@@ -1,0 +1,23 @@
+[bindings.kotlin.rename]
+# Kotlin objects already have a `close()`: UniFFI makes every one an
+# `AutoCloseable`, whose `close()` frees the Rust handle. The channel's own
+# `close` would be a second declaration of it, and the generated file would
+# not compile. Swift has no such method, so it keeps `close()`.
+"FfiDocumentChannel.close" = "close_channel"
+
+# Errors are Kotlin exceptions, which already have a `message`, so a field of
+# that name is a second declaration of it and the file won't compile. Each is
+# the sentence the server wrote for the user, hence the new name. Swift's
+# errors have no such property and keep `message`.
+"ScribeError.Http.message" = "user_message"
+"ScribeError.Api.message" = "user_message"
+"ScribeError.InvalidGrant.message" = "user_message"
+"ScribeError.ConversionNotComplete.message" = "user_message"
+"ScribeError.NotFound.message" = "user_message"
+"ScribeError.Forbidden.message" = "user_message"
+"ScribeError.NotTrashed.message" = "user_message"
+"ScribeError.ConversionInProgress.message" = "user_message"
+"ScribeError.RateLimited.message" = "user_message"
+"ScribeError.NeedsPurchase.message" = "user_message"
+"ScribeError.PasswordRequired.message" = "user_message"
+"ScribeError.Other.message" = "user_message"

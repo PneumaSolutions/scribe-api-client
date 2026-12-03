@@ -14,6 +14,8 @@ use std::sync::OnceLock;
 use reqwest::Client;
 use tokio::runtime::Runtime;
 
+#[cfg(target_os = "android")]
+mod android;
 mod auth;
 mod channel;
 mod client;
@@ -39,5 +41,7 @@ fn runtime() -> &'static Runtime {
 }
 
 fn http_client() -> Client {
+    #[cfg(target_os = "android")]
+    android::install_crypto_provider();
     Client::new()
 }

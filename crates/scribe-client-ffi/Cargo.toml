@@ -25,16 +25,33 @@ uniffi-cli = ["uniffi/cli"]
 workspace = true
 
 [dependencies]
-# The platform's own TLS, as the app has always had, rather than the rustls
-# the crate defaults to.
-scribe_client_core = { package = "scribe-client", path = "../scribe-client", default-features = false, features = ["native-tls"] }
 uniffi = "0.32.0"
 tokio = { version = "1.52.3", features = ["rt-multi-thread"] }
-reqwest = { version = "0.13.4", default-features = false, features = ["json", "multipart", "native-tls"] }
 thiserror = "2.0.18"
 time = "0.3.53"
 url = "2.5.8"
 serde_json = "1.0.150"
+
+# The platform's own TLS, as the app has always had, rather than the rustls
+# the crate defaults to.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+scribe_client_core = { package = "scribe-client", path = "../scribe-client", default-features = false, features = ["native-tls"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "multipart", "native-tls"] }
+
+# Android has no platform TLS library a native crate can link: native-tls
+# means OpenSSL there, built from source for every ABI. rustls instead, with
+# ring as its crypto (built by the NDK's clang alone, unlike aws-lc), and the
+# system trust store reached through rustls-platform-verifier, which needs the
+# JavaVM and an application Context once at load time: see `android.rs`.
+[target.'cfg(target_os = "android")'.dependencies]
+scribe_client_core = { package = "scribe-client", path = "../scribe-client", default-features = false, features = ["rustls-no-provider"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "multipart", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# The same major version reqwest verifies with, or `android::init_with_env`
+# would initialize a second copy of the crate that reqwest never asks.
+rustls-platform-verifier = "0.7.1"
+# The `jni` rustls-platform-verifier 0.7 takes its handles from.
+jni = "0.22.4"
 
 [dev-dependencies]
 futures-util = { version = "0.3.32", default-features = false, features = ["sink"] }
