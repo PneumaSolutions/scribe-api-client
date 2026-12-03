@@ -15,11 +15,11 @@ pub use url::{self, Url};
 
 pub use auth::{AuthClient, PkceChallenge, TokenSet};
 pub use channel::{ChannelEvent, DocumentChannel};
-pub use client::{DocumentSource, ScribeClient, DELETE_ACCOUNT_PATH};
+pub use client::{reading_view_files_path, DocumentSource, ScribeClient, DELETE_ACCOUNT_PATH};
 pub use error::ScribeError;
 pub use model::{
     AccountInfo, AppStoreProduct, BillingStatus, BillingSubscription, BrailleTable,
-    CreatedDocument, Dialect, DocumentList, DocumentSummary, Download, Language,
+    CreatedDocument, Dialect, DocumentFile, DocumentList, DocumentSummary, Download, Language,
     NotificationSettings, Output, OutputFormat, OutputList, Settings, SettingsUpdate, Stage,
     TrashedDocument, Voice,
 };

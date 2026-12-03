@@ -164,6 +164,23 @@ impl From<scribe_client_core::Download> for Download {
     }
 }
 
+/// The result of `document_file()`.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DocumentFile {
+    pub data: Vec<u8>,
+    /// The response's `Content-Type`, to tell a web view what the file is.
+    pub content_type: Option<String>,
+}
+
+impl From<scribe_client_core::DocumentFile> for DocumentFile {
+    fn from(f: scribe_client_core::DocumentFile) -> Self {
+        DocumentFile {
+            data: f.data,
+            content_type: f.content_type,
+        }
+    }
+}
+
 /// The result of `list_outputs()`.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct OutputList {

@@ -431,6 +431,65 @@ impl ScribeClient {
             .await
     }
 
+    /// The document as a page to read, for a web view: the finished HTML
+    /// output, or failing that the finished `html_stream`'s chunks as one
+    /// page. Its `<base href>` is [`reading_view_files_path`], a path with
+    /// no host, and its images are relative to it: a web view can't send
+    /// the token they need, so load each through
+    /// [`document_file`](Self::document_file), for example from a custom
+    /// URL scheme the page is loaded under.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ScribeError::ConversionNotComplete`] while the document is
+    /// still converting to HTML, [`ScribeError::NotFound`] if it never was,
+    /// [`ScribeError::Forbidden`] if it isn't the caller's, or
+    /// [`ScribeError::Http`]/[`ScribeError::Api`] on other request failures.
+    pub async fn reading_view(&self, document_id: &str) -> Result<String, ScribeError> {
+        let mut url = self.base_url.clone();
+        url.set_path(&format!("/api/documents/{document_id}/reading_view"));
+        Ok(self
+            .with_auth_retry_raw(|token| self.http.get(url.clone()).bearer_auth(token))
+            .await?
+            .text()
+            .await?)
+    }
+
+    /// One of a document's stored files, by `path` relative to
+    /// [`reading_view_files_path`]: a URL path, percent-encoded as it is in
+    /// the page, such as `images/a%20b.png`. The server redirects to storage,
+    /// which this follows without the token.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ScribeError::NotFound`] for a file that isn't stored, or a
+    /// path with an empty, `.` or `..` segment, which could leave the
+    /// document's folder for another API route; otherwise as
+    /// [`reading_view`](Self::reading_view).
+    pub async fn document_file(
+        &self,
+        document_id: &str,
+        path: &str,
+    ) -> Result<crate::model::DocumentFile, ScribeError> {
+        if !is_relative_file_path(path) {
+            return Err(ScribeError::NotFound {
+                message: format!("{path:?} isn't a file of the document."),
+            });
+        }
+        let mut url = self.base_url.clone();
+        url.set_path(&format!("{}{path}", reading_view_files_path(document_id)));
+        let response = self
+            .with_auth_retry_raw(|token| self.http.get(url.clone()).bearer_auth(token))
+            .await?;
+        let content_type = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string);
+        let data = response.bytes().await?.to_vec();
+        Ok(crate::model::DocumentFile { data, content_type })
+    }
+
     /// Where the file can be fetched from directly, when the server answers
     /// with a redirect rather than the bytes.
     ///
@@ -892,6 +951,22 @@ impl ScribeClient {
             .await
             .map_err(Into::into)
     }
+}
+
+/// The path a document's [`reading_view`](ScribeClient::reading_view)
+/// gives as its `<base href>`, with a trailing slash.
+pub fn reading_view_files_path(document_id: &str) -> String {
+    format!("/api/documents/{document_id}/files/")
+}
+
+/// Whether `path` names a file under the document's folder: no empty, `.`
+/// or `..` segment, even percent-encoded, and no encoded slash.
+fn is_relative_file_path(path: &str) -> bool {
+    !path.is_empty()
+        && path.split('/').all(|segment| {
+            let decoded = percent_encoding::percent_decode_str(segment).decode_utf8_lossy();
+            !matches!(&*decoded, "" | "." | "..") && !decoded.contains(['/', '\\', '?', '#'])
+        })
 }
 
 fn no_sample(short_name: &str) -> ScribeError {

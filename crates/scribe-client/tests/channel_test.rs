@@ -111,7 +111,28 @@ async fn join_then_start_conversion_then_events() {
                 None,
                 &topic,
                 "status",
-                serde_json::json!({"format": "pdf", "stage": "convert", "progress": 0.5}),
+                serde_json::json!({
+                    "format": "pdf",
+                    "stage": "convert",
+                    "progress": 0.5,
+                    "estimated_time_remaining": 42_000
+                }),
+            )
+            .await;
+            // A server with no estimate yet sends null, and an older one
+            // nothing at all.
+            send(
+                &mut ws,
+                &join_ref,
+                None,
+                &topic,
+                "status",
+                serde_json::json!({
+                    "format": "pdf",
+                    "stage": "convert",
+                    "progress": 0.6,
+                    "estimated_time_remaining": null
+                }),
             )
             .await;
             send(
@@ -138,11 +159,20 @@ async fn join_then_start_conversion_then_events() {
             format,
             stage,
             progress,
+            estimated_time_remaining,
         } => {
             assert_eq!(format, OutputFormat::Pdf);
             assert_eq!(stage, Stage::Convert);
             assert!((progress - 0.5).abs() < f64::EPSILON);
+            assert_eq!(estimated_time_remaining, Some(42_000));
         }
+        other => panic!("expected Status, got {other:?}"),
+    }
+    match channel.next_event().await.unwrap() {
+        ChannelEvent::Status {
+            estimated_time_remaining,
+            ..
+        } => assert_eq!(estimated_time_remaining, None),
         other => panic!("expected Status, got {other:?}"),
     }
     match channel.next_event().await.unwrap() {

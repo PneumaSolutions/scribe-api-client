@@ -437,4 +437,40 @@ impl FfiScribeClient {
             .block_on(self.inner.voice_sample(&short_name))
             .map_err(Into::into)
     }
+
+    /// The document as a page to read in a web view, without the website's
+    /// iframe resizer. Its `<base href>` is `reading_view_files_path()`, a
+    /// path with no host, and its images are relative to it. A web view
+    /// can't send the token they need, so load the page under a URL scheme of
+    /// the app's own and answer each request for a file with `document_file`.
+    ///
+    /// `ScribeError::ConversionNotComplete` while it is still converting to
+    /// HTML, and `ScribeError::NotFound` if it never was.
+    pub fn reading_view(&self, document_id: String) -> Result<String, ScribeError> {
+        runtime()
+            .block_on(self.inner.reading_view(&document_id))
+            .map_err(Into::into)
+    }
+
+    /// One of a document's stored files, by its path relative to
+    /// `reading_view_files_path()`, percent-encoded as it is in the page.
+    /// `ScribeError::NotFound` for a file that isn't stored, or a path that
+    /// would leave the document's folder.
+    pub fn document_file(
+        &self,
+        document_id: String,
+        path: String,
+    ) -> Result<crate::DocumentFile, ScribeError> {
+        runtime()
+            .block_on(self.inner.document_file(&document_id, &path))
+            .map(Into::into)
+            .map_err(Into::into)
+    }
+}
+
+/// The path a document's reading view gives as its `<base href>`, with a
+/// trailing slash: `/api/documents/<id>/files/`.
+#[uniffi::export]
+pub fn reading_view_files_path(document_id: String) -> String {
+    scribe_client_core::reading_view_files_path(&document_id)
 }

@@ -70,7 +70,13 @@ def test_open_document_channel_start_conversion_and_events(fake_channel_server):
             [join_ref, ref, topic, "phx_reply", {"status": "ok", "response": {"output_id": "out-1"}}]
         )
         conn.send_json(
-            [join_ref, None, topic, "status", {"format": "pdf", "stage": "convert", "progress": 0.5}]
+            [
+                join_ref,
+                None,
+                topic,
+                "status",
+                {"format": "pdf", "stage": "convert", "progress": 0.5, "estimated_time_remaining": 42000},
+            ]
         )
         conn.send_json(
             [join_ref, None, topic, "conversion_complete", {"format": "pdf", "output_id": "out-1"}]
@@ -88,6 +94,7 @@ def test_open_document_channel_start_conversion_and_events(fake_channel_server):
             "format": "pdf",
             "stage": "convert",
             "progress": 0.5,
+            "estimated_time_remaining": 42000,
         }
         complete_event = channel.next_event()
         assert complete_event == {

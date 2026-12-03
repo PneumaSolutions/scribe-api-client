@@ -110,6 +110,15 @@ pub struct Download {
     pub file_name: Option<String>,
 }
 
+/// One of a document's stored files, such as an image its reading view
+/// shows, from [`ScribeClient::document_file`](crate::ScribeClient::document_file).
+#[derive(Debug, Clone)]
+pub struct DocumentFile {
+    pub data: Vec<u8>,
+    /// The response's `Content-Type`, for a web view to be told what it is.
+    pub content_type: Option<String>,
+}
+
 /// Response body of `POST /api/documents`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreatedDocument {

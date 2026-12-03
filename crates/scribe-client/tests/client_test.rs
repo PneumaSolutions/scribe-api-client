@@ -1088,3 +1088,72 @@ async fn browser_entry_url_escapes_awkward_values() {
         Some(serde_json::json!({ "return_to": "/some path?a=b&c=d" }))
     );
 }
+
+const PAGE: &str = r#"<html><head><base href="/api/documents/doc-1/files/"></head></html>"#;
+
+#[tokio::test]
+async fn reading_view_returns_the_page() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/doc-1/reading_view"))
+        .and(header("authorization", "Bearer at-valid"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "text/html; charset=utf-8")
+                .set_body_string(PAGE),
+        )
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let page = client.reading_view("doc-1").await.unwrap();
+    assert!(page.contains(&scribe_client::reading_view_files_path("doc-1")));
+}
+
+#[tokio::test]
+async fn reading_view_says_when_the_conversion_isnt_complete() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/doc-1/reading_view"))
+        .respond_with(ResponseTemplate::new(409).set_body_json(serde_json::json!({
+            "error": {"code": "conversion_not_complete", "message": "Not yet."}
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let err = client.reading_view("doc-1").await.unwrap_err();
+    assert!(matches!(err, ScribeError::ConversionNotComplete { .. }));
+}
+
+#[tokio::test]
+async fn document_file_returns_the_bytes_and_their_type() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/doc-1/files/images/a%20b.png"))
+        .and(header("authorization", "Bearer at-valid"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "image/png")
+                .set_body_bytes(b"png bytes".to_vec()),
+        )
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let file = client.document_file("doc-1", "images/a%20b.png").await.unwrap();
+    assert_eq!(file.data, b"png bytes".to_vec());
+    assert_eq!(file.content_type.as_deref(), Some("image/png"));
+}
+
+#[tokio::test]
+async fn document_file_refuses_a_path_out_of_the_documents_folder() {
+    // No mocks: any request would get wiremock's 404, not NotFound's message.
+    let server = MockServer::start().await;
+    let client = client_for(&server, valid_tokens());
+    for path in ["", "../../account_info", "a/./b.png", "%2E%2E/x", "a%2Fb.png", "a//b.png"] {
+        let err = client.document_file("doc-1", path).await.unwrap_err();
+        assert!(
+            matches!(&err, ScribeError::NotFound { message } if message.contains("isn't a file")),
+            "{path:?} gave {err:?}"
+        );
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}

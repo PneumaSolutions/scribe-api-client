@@ -36,6 +36,10 @@ pub enum ChannelEvent {
         format: OutputFormat,
         stage: Stage,
         progress: f64,
+        /// Milliseconds until the conversion should be done, from the
+        /// server's estimate, or `None` without one (a conversion that has
+        /// only just started, or a server from before it sent this).
+        estimated_time_remaining: Option<i64>,
     },
     /// A chunk of streamed HTML content. Only sent for the `html_stream`
     /// format: live while it converts, and on join for the chunks already
@@ -314,10 +318,14 @@ fn parse_event(event: &str, payload: &Value) -> Option<ChannelEvent> {
             let format = OutputFormat::parse(payload.get("format")?.as_str()?)?;
             let stage = serde_json::from_value(payload.get("stage")?.clone()).ok()?;
             let progress = payload.get("progress")?.as_f64()?;
+            let estimated_time_remaining = payload
+                .get("estimated_time_remaining")
+                .and_then(Value::as_i64);
             Some(ChannelEvent::Status {
                 format,
                 stage,
                 progress,
+                estimated_time_remaining,
             })
         }
         "chunk" => Some(ChannelEvent::Chunk {

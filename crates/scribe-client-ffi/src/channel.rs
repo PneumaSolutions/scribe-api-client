@@ -13,6 +13,10 @@ pub enum ChannelEvent {
         format: OutputFormat,
         stage: Stage,
         progress: f64,
+        /// Milliseconds until the conversion should be done, or `None`
+        /// without an estimate (one that has only just started, or a server
+        /// from before it sent this).
+        estimated_time_remaining: Option<i64>,
     },
     /// A chunk of streamed HTML content. Only sent for the `html_stream`
     /// format: live while it converts, and on join for the chunks already
@@ -49,10 +53,12 @@ impl From<CoreChannelEvent> for ChannelEvent {
                 format,
                 stage,
                 progress,
+                estimated_time_remaining,
             } => Self::Status {
                 format: format.into(),
                 stage: stage.into(),
                 progress,
+                estimated_time_remaining,
             },
             CoreChannelEvent::Chunk { index, content } => Self::Chunk { index, content },
             CoreChannelEvent::ConversionComplete { format, output_id } => {

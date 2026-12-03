@@ -245,6 +245,32 @@ impl PyScribeClient {
         self.inner.voice_sample_url(short_name).map_err(to_py_err)
     }
 
+    /// The document as an HTML page to read, without the website's iframe
+    /// resizer. Its images are relative to its `<base href>`,
+    /// `/api/documents/<id>/files/`, and need the token: fetch each with
+    /// `document_file()`. Raises `ConversionNotCompleteError` while it is
+    /// still converting to HTML, and `NotFoundError` if it never was.
+    fn reading_view(&self, py: Python<'_>, document_id: &str) -> PyResult<String> {
+        py.detach(|| runtime().block_on(self.inner.reading_view(document_id)))
+            .map_err(to_py_err)
+    }
+
+    /// One of a document's stored files, such as an image in its reading
+    /// view, by its path relative to that page, percent-encoded as it is
+    /// there. Raises `NotFoundError` for a file that isn't stored, or a path
+    /// that would leave the document's folder.
+    fn document_file<'py>(
+        &self,
+        py: Python<'py>,
+        document_id: &str,
+        path: &str,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let file = py
+            .detach(|| runtime().block_on(self.inner.document_file(document_id, path)))
+            .map_err(to_py_err)?;
+        Ok(PyBytes::new(py, &file.data))
+    }
+
     /// A voice's sample, as MP3 bytes. Raises `NotFoundError` if it has none.
     fn voice_sample<'py>(
         &self,
