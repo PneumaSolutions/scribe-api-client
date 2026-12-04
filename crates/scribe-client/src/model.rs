@@ -214,6 +214,11 @@ pub struct Settings {
     pub braille_split_into_pages: bool,
     pub braille_lines_per_page: i64,
     pub large_print: bool,
+    /// The paper large print is laid out on: `"letter"` or `"a4"`, the
+    /// server's guess from the user's country until one is chosen. `None`
+    /// from a server that predates the setting, so a client can leave it out.
+    #[serde(default)]
+    pub paper_size: Option<String>,
     pub add_image_descriptions: bool,
     pub math: bool,
     pub notify_when_complete: bool,
@@ -268,6 +273,10 @@ pub struct SettingsUpdate {
     pub braille_lines_per_page: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub large_print: Option<bool>,
+    /// `"letter"` or `"a4"`, or an empty string to go back to the server's
+    /// guess. A server that predates the setting ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper_size: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_image_descriptions: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

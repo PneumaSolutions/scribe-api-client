@@ -101,6 +101,8 @@ client.update_settings(document_id, {"large_print": True})
 
 `update_settings` takes a plain dict; only the keys you pass are changed server-side.
 
+`paper_size` is the paper large print is laid out on, `"letter"` or `"a4"`. Until someone chooses one, the server reports its guess from the account's country, and an empty string goes back to that guess. It's `None` from a server older than the setting.
+
 ## Voices and their samples
 
 `voices()` lists the text-to-speech voices by dialect, each as a `(name, short_name, has_sample)` triple. A voice whose `has_sample` is true has a short MP3 the user can listen to before choosing it, as the Scribe app lets them. `voice_sample_url(short_name)` gives its URL, which needs no token, so you can hand it straight to a media player to stream. `voice_sample(short_name)` downloads the MP3 bytes instead. Both raise `NotFoundError` when there's no sample.

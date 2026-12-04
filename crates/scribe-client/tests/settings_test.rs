@@ -341,3 +341,56 @@ fn voices_and_dialects_objects_go_out_as_json_strings() {
         .get("voices")
         .is_none());
 }
+
+#[tokio::test]
+async fn paper_size_is_read_and_none_from_a_server_without_it() {
+    let server = MockServer::start().await;
+    let mut with_paper_size = settings_json();
+    with_paper_size["paper_size"] = serde_json::json!("a4");
+
+    Mock::given(method("GET"))
+        .and(path("/api/documents/new/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(with_paper_size))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/old/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(settings_json()))
+        .mount(&server)
+        .await;
+
+    let client = client_for(&server, valid_tokens());
+    let new = client.get_settings("new").await.unwrap();
+    let old = client.get_settings("old").await.unwrap();
+
+    assert_eq!(new.paper_size.as_deref(), Some("a4"));
+    assert_eq!(old.paper_size, None);
+}
+
+#[tokio::test]
+async fn update_settings_sends_the_paper_size_only_when_set() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("PATCH"))
+        .and(path("/api/documents/doc-1/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(settings_json()))
+        .mount(&server)
+        .await;
+
+    let client = client_for(&server, valid_tokens());
+    let chosen = SettingsUpdate {
+        paper_size: Some("letter".into()),
+        ..Default::default()
+    };
+    client.update_settings("doc-1", &chosen).await.unwrap();
+    client
+        .update_settings("doc-1", &SettingsUpdate::default())
+        .await
+        .unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let body =
+        |i: usize| -> serde_json::Value { serde_json::from_slice(&requests[i].body).unwrap() };
+    assert_eq!(body(0)["settings"]["paper_size"], "letter");
+    assert!(body(1)["settings"].get("paper_size").is_none());
+}

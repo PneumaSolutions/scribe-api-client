@@ -280,6 +280,10 @@ pub struct Settings {
     pub braille_split_into_pages: bool,
     pub braille_lines_per_page: i64,
     pub large_print: bool,
+    /// The paper large print is laid out on: "letter" or "a4", the server's
+    /// guess from the user's country until one is chosen. None from a server
+    /// that predates the setting, so an app can hide it.
+    pub paper_size: Option<String>,
     pub add_image_descriptions: bool,
     pub math: bool,
     pub notify_when_complete: bool,
@@ -298,6 +302,7 @@ impl From<scribe_client_core::Settings> for Settings {
             braille_split_into_pages: s.braille_split_into_pages,
             braille_lines_per_page: s.braille_lines_per_page,
             large_print: s.large_print,
+            paper_size: s.paper_size,
             add_image_descriptions: s.add_image_descriptions,
             math: s.math,
             notify_when_complete: s.notify_when_complete,
@@ -327,6 +332,8 @@ pub struct SettingsUpdate {
     pub braille_split_into_pages: Option<bool>,
     pub braille_lines_per_page: Option<i64>,
     pub large_print: Option<bool>,
+    /// "letter" or "a4", or an empty string to go back to the server's guess.
+    pub paper_size: Option<String>,
     pub add_image_descriptions: Option<bool>,
     pub math: Option<bool>,
     pub notify_when_complete: Option<bool>,
@@ -345,6 +352,7 @@ impl From<SettingsUpdate> for CoreSettingsUpdate {
             braille_split_into_pages: u.braille_split_into_pages,
             braille_lines_per_page: u.braille_lines_per_page,
             large_print: u.large_print,
+            paper_size: u.paper_size,
             add_image_descriptions: u.add_image_descriptions,
             math: u.math,
             notify_when_complete: u.notify_when_complete,

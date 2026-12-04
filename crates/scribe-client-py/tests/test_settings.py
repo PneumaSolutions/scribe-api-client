@@ -39,6 +39,16 @@ def test_get_settings_returns_current_document_settings(mock_server):
     assert settings.large_print is False
     assert settings.dialects == {}
     assert settings.tts_rate == 1.0
+    # A server from before the paper size setting doesn't send it.
+    assert settings.paper_size is None
+
+
+def test_get_settings_returns_the_paper_size(mock_server):
+    mock_server.add_json_route(
+        "GET", "/api/documents/doc-1/settings", 200, settings_body(paper_size="a4")
+    )
+    client = ScribeClient(mock_server.base_url, "test-client-id", valid_tokens())
+    assert client.get_settings("doc-1").paper_size == "a4"
 
 
 def test_get_settings_raises_not_found_error(mock_server):

@@ -372,6 +372,13 @@ impl PySettings {
         self.inner.large_print
     }
 
+    /// `"letter"` or `"a4"`, the server's guess until one is chosen; `None`
+    /// from a server that predates the setting.
+    #[getter]
+    fn paper_size(&self) -> Option<&str> {
+        self.inner.paper_size.as_deref()
+    }
+
     #[getter]
     fn add_image_descriptions(&self) -> bool {
         self.inner.add_image_descriptions
