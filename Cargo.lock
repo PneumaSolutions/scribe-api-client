@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "scribe-client"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1704,7 +1704,7 @@ dependencies = [
 
 [[package]]
 name = "scribe-client-ffi"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "futures-util",
  "jni",
@@ -1723,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "scribe-client-py"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
