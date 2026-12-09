@@ -394,3 +394,70 @@ async fn update_settings_sends_the_paper_size_only_when_set() {
     assert_eq!(body(0)["settings"]["paper_size"], "letter");
     assert!(body(1)["settings"].get("paper_size").is_none());
 }
+
+#[tokio::test]
+async fn braille_math_code_is_read_and_none_from_a_server_without_it() {
+    let server = MockServer::start().await;
+    let with_code = |code: &str| {
+        let mut json = settings_json();
+        json["braille_math_code"] = serde_json::json!(code);
+        json
+    };
+    Mock::given(method("GET"))
+        .and(path("/api/documents/ueb/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(with_code("ueb")))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/default/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(with_code("")))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/old/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(settings_json()))
+        .mount(&server)
+        .await;
+
+    let client = client_for(&server, valid_tokens());
+    let get = |id: &'static str| client.get_settings(id);
+    assert_eq!(
+        get("ueb").await.unwrap().braille_math_code.as_deref(),
+        Some("ueb")
+    );
+    assert_eq!(
+        get("default").await.unwrap().braille_math_code.as_deref(),
+        Some("")
+    );
+    assert_eq!(get("old").await.unwrap().braille_math_code, None);
+}
+
+#[tokio::test]
+async fn update_settings_sends_the_braille_math_code_only_when_set() {
+    let server = MockServer::start().await;
+    Mock::given(method("PATCH"))
+        .and(path("/api/documents/doc-1/settings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(settings_json()))
+        .mount(&server)
+        .await;
+
+    let client = client_for(&server, valid_tokens());
+    let back_to_default = SettingsUpdate {
+        braille_math_code: Some(String::new()),
+        ..Default::default()
+    };
+    client
+        .update_settings("doc-1", &back_to_default)
+        .await
+        .unwrap();
+    client
+        .update_settings("doc-1", &SettingsUpdate::default())
+        .await
+        .unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let body =
+        |i: usize| -> serde_json::Value { serde_json::from_slice(&requests[i].body).unwrap() };
+    assert_eq!(body(0)["settings"]["braille_math_code"], "");
+    assert!(body(1)["settings"].get("braille_math_code").is_none());
+}

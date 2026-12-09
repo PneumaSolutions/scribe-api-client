@@ -12,6 +12,9 @@ pub enum OutputFormat {
     Daisy,
     Docx,
     Brf,
+    /// eBraille, the braille e-book format: a document's braille as an
+    /// `.ebrl` package.
+    Ebraille,
     Mp3,
     OfflineHtml,
     Mobi,
@@ -28,6 +31,7 @@ impl OutputFormat {
             OutputFormat::Daisy => "daisy",
             OutputFormat::Docx => "docx",
             OutputFormat::Brf => "brf",
+            OutputFormat::Ebraille => "ebraille",
             OutputFormat::Mp3 => "mp3",
             OutputFormat::OfflineHtml => "offline_html",
             OutputFormat::Mobi => "mobi",
@@ -44,6 +48,7 @@ impl OutputFormat {
             "daisy" => OutputFormat::Daisy,
             "docx" => OutputFormat::Docx,
             "brf" => OutputFormat::Brf,
+            "ebraille" => OutputFormat::Ebraille,
             "mp3" => OutputFormat::Mp3,
             "offline_html" => OutputFormat::OfflineHtml,
             "mobi" => OutputFormat::Mobi,
@@ -242,6 +247,11 @@ pub struct Settings {
     /// from a server that predates the setting, so a client can leave it out.
     #[serde(default)]
     pub paper_size: Option<String>,
+    /// The code math is brailled in: `"nemeth"` or `"ueb"`, or an empty
+    /// string for the default of the braille's language. `None` from a
+    /// server that predates the setting, so a client can leave it out.
+    #[serde(default)]
+    pub braille_math_code: Option<String>,
     pub add_image_descriptions: bool,
     pub math: bool,
     pub notify_when_complete: bool,
@@ -300,6 +310,11 @@ pub struct SettingsUpdate {
     /// guess. A server that predates the setting ignores it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_size: Option<String>,
+    /// `"nemeth"` or `"ueb"`, or an empty string to go back to the default
+    /// of the braille's language. A server that predates the setting
+    /// ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub braille_math_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_image_descriptions: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -416,6 +431,7 @@ mod tests {
             OutputFormat::Daisy,
             OutputFormat::Docx,
             OutputFormat::Brf,
+            OutputFormat::Ebraille,
             OutputFormat::Mp3,
             OutputFormat::OfflineHtml,
             OutputFormat::Mobi,
