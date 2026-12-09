@@ -97,6 +97,26 @@ pub struct Output {
     pub downloadable: bool,
 }
 
+/// Output rows, leaving out any in a format this client doesn't know. A server
+/// newer than the client can have formats the client has never heard of, and
+/// one of those mustn't make the whole list unreadable, which for the document
+/// list would be every document. A row that's malformed in any other way is
+/// still an error.
+fn known_outputs<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<Output>, D::Error> {
+    Vec::<serde_json::Value>::deserialize(deserializer)?
+        .into_iter()
+        .filter(
+            |row| match row.get("format").and_then(serde_json::Value::as_str) {
+                Some(format) => OutputFormat::parse(format).is_some(),
+                None => true,
+            },
+        )
+        .map(|row| serde_json::from_value(row).map_err(serde::de::Error::custom))
+        .collect()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -128,6 +148,7 @@ pub struct CreatedDocument {
 /// The result of `GET /api/documents/:id/outputs`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OutputList {
+    #[serde(deserialize_with = "known_outputs")]
     pub outputs: Vec<Output>,
     /// The document is a password-protected file that hasn't been unlocked
     /// yet. It has no outputs at all while this is true, so an empty
@@ -138,6 +159,7 @@ pub struct OutputList {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct OutputListResponse {
+    #[serde(deserialize_with = "known_outputs")]
     pub outputs: Vec<Output>,
     #[serde(default)]
     pub is_password_needed: bool,
@@ -157,6 +179,7 @@ pub struct DocumentSummary {
     /// yet, so it has no outputs and nothing can be downloaded from it.
     #[serde(default)]
     pub is_password_needed: bool,
+    #[serde(deserialize_with = "known_outputs")]
     pub outputs: Vec<Output>,
 }
 
