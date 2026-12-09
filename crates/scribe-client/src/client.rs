@@ -935,8 +935,12 @@ impl ScribeClient {
         response.error_for_status_or_json_error().await
     }
 
+    /// The headers every API request carries: the user's language, and the
+    /// output formats this client knows, without which the server lists only
+    /// the formats there were before eBraille.
     fn localized(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         accept_language(request, self.locale.as_deref())
+            .header("scribe-output-formats", OutputFormat::known_list())
     }
 
     /// Like [`with_auth_retry_raw`] but deserializes the response body as JSON.

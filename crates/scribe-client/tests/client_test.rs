@@ -2,7 +2,7 @@ use scribe_client::{DocumentSource, OutputFormat, ScribeClient, ScribeError, Tok
 use time::OffsetDateTime;
 use url::Url;
 use wiremock::{
-    matchers::{body_string_contains, header, method, path},
+    matchers::{body_string_contains, header, headers, method, path},
     Mock, MockServer, ResponseTemplate,
 };
 
@@ -554,6 +554,39 @@ fn output_row(format: &str) -> serde_json::Value {
         "estimated_time_remaining": null,
         "is_preview": false
     })
+}
+
+#[tokio::test]
+async fn requests_say_which_output_formats_the_client_knows() {
+    // The server lists only these, so it can add a format without breaking
+    // the clients that came before it.
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents"))
+        // wiremock splits the header at its commas
+        .and(headers(
+            "scribe-output-formats",
+            vec![
+                "html",
+                "pdf",
+                "epub",
+                "daisy",
+                "docx",
+                "brf",
+                "ebraille",
+                "mp3",
+                "offline_html",
+                "mobi",
+                "html_stream",
+            ],
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "documents": []
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    assert!(client.list_documents().await.unwrap().documents.is_empty());
 }
 
 #[tokio::test]

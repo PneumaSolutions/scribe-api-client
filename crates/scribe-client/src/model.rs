@@ -22,6 +22,30 @@ pub enum OutputFormat {
 }
 
 impl OutputFormat {
+    /// Every format, which the client tells the server it knows (see
+    /// [`OutputFormat::known_list`]).
+    pub(crate) const ALL: [OutputFormat; 11] = [
+        OutputFormat::Html,
+        OutputFormat::Pdf,
+        OutputFormat::Epub,
+        OutputFormat::Daisy,
+        OutputFormat::Docx,
+        OutputFormat::Brf,
+        OutputFormat::Ebraille,
+        OutputFormat::Mp3,
+        OutputFormat::OfflineHtml,
+        OutputFormat::Mobi,
+        OutputFormat::HtmlStream,
+    ];
+
+    /// The formats this client knows, comma-separated, for the
+    /// `scribe-output-formats` header. The server leaves the others out of its
+    /// lists of outputs, so a format added after this client was released
+    /// doesn't reach it.
+    pub(crate) fn known_list() -> String {
+        Self::ALL.map(|f| f.as_str()).join(",")
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -423,20 +447,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_format_is_in_all_once() {
+        // A format added to the enum fails to compile here until it's given
+        // a place, and then this fails until it's in ALL, so the server is
+        // told about it.
+        let place = |f: OutputFormat| match f {
+            OutputFormat::Html => 0,
+            OutputFormat::Pdf => 1,
+            OutputFormat::Epub => 2,
+            OutputFormat::Daisy => 3,
+            OutputFormat::Docx => 4,
+            OutputFormat::Brf => 5,
+            OutputFormat::Ebraille => 6,
+            OutputFormat::Mp3 => 7,
+            OutputFormat::OfflineHtml => 8,
+            OutputFormat::Mobi => 9,
+            OutputFormat::HtmlStream => 10,
+        };
+        let places: Vec<usize> = OutputFormat::ALL.iter().map(|f| place(*f)).collect();
+        assert_eq!(places, (0..OutputFormat::ALL.len()).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn output_format_as_str_and_parse_round_trip() {
-        let all = [
-            OutputFormat::Html,
-            OutputFormat::Pdf,
-            OutputFormat::Epub,
-            OutputFormat::Daisy,
-            OutputFormat::Docx,
-            OutputFormat::Brf,
-            OutputFormat::Ebraille,
-            OutputFormat::Mp3,
-            OutputFormat::OfflineHtml,
-            OutputFormat::Mobi,
-            OutputFormat::HtmlStream,
-        ];
+        let all = OutputFormat::ALL;
         for format in all {
             assert_eq!(OutputFormat::parse(format.as_str()), Some(format));
         }
