@@ -12,6 +12,9 @@ pub enum OutputFormat {
     Daisy,
     Docx,
     Brf,
+    /// eBraille, the braille e-book format: a document's braille as an
+    /// `.ebrl` package.
+    Ebraille,
     Mp3,
     OfflineHtml,
     Mobi,
@@ -19,6 +22,30 @@ pub enum OutputFormat {
 }
 
 impl OutputFormat {
+    /// Every format, which the client tells the server it knows (see
+    /// [`OutputFormat::known_list`]).
+    pub(crate) const ALL: [OutputFormat; 11] = [
+        OutputFormat::Html,
+        OutputFormat::Pdf,
+        OutputFormat::Epub,
+        OutputFormat::Daisy,
+        OutputFormat::Docx,
+        OutputFormat::Brf,
+        OutputFormat::Ebraille,
+        OutputFormat::Mp3,
+        OutputFormat::OfflineHtml,
+        OutputFormat::Mobi,
+        OutputFormat::HtmlStream,
+    ];
+
+    /// The formats this client knows, comma-separated, for the
+    /// `scribe-output-formats` header. The server leaves the others out of its
+    /// lists of outputs, so a format added after this client was released
+    /// doesn't reach it.
+    pub(crate) fn known_list() -> String {
+        Self::ALL.map(|f| f.as_str()).join(",")
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -28,6 +55,7 @@ impl OutputFormat {
             OutputFormat::Daisy => "daisy",
             OutputFormat::Docx => "docx",
             OutputFormat::Brf => "brf",
+            OutputFormat::Ebraille => "ebraille",
             OutputFormat::Mp3 => "mp3",
             OutputFormat::OfflineHtml => "offline_html",
             OutputFormat::Mobi => "mobi",
@@ -44,6 +72,7 @@ impl OutputFormat {
             "daisy" => OutputFormat::Daisy,
             "docx" => OutputFormat::Docx,
             "brf" => OutputFormat::Brf,
+            "ebraille" => OutputFormat::Ebraille,
             "mp3" => OutputFormat::Mp3,
             "offline_html" => OutputFormat::OfflineHtml,
             "mobi" => OutputFormat::Mobi,
@@ -97,6 +126,26 @@ pub struct Output {
     pub downloadable: bool,
 }
 
+/// Output rows, leaving out any in a format this client doesn't know. A server
+/// newer than the client can have formats the client has never heard of, and
+/// one of those mustn't make the whole list unreadable, which for the document
+/// list would be every document. A row that's malformed in any other way is
+/// still an error.
+fn known_outputs<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<Output>, D::Error> {
+    Vec::<serde_json::Value>::deserialize(deserializer)?
+        .into_iter()
+        .filter(
+            |row| match row.get("format").and_then(serde_json::Value::as_str) {
+                Some(format) => OutputFormat::parse(format).is_some(),
+                None => true,
+            },
+        )
+        .map(|row| serde_json::from_value(row).map_err(serde::de::Error::custom))
+        .collect()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -128,6 +177,7 @@ pub struct CreatedDocument {
 /// The result of `GET /api/documents/:id/outputs`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OutputList {
+    #[serde(deserialize_with = "known_outputs")]
     pub outputs: Vec<Output>,
     /// The document is a password-protected file that hasn't been unlocked
     /// yet. It has no outputs at all while this is true, so an empty
@@ -138,6 +188,7 @@ pub struct OutputList {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct OutputListResponse {
+    #[serde(deserialize_with = "known_outputs")]
     pub outputs: Vec<Output>,
     #[serde(default)]
     pub is_password_needed: bool,
@@ -157,6 +208,7 @@ pub struct DocumentSummary {
     /// yet, so it has no outputs and nothing can be downloaded from it.
     #[serde(default)]
     pub is_password_needed: bool,
+    #[serde(deserialize_with = "known_outputs")]
     pub outputs: Vec<Output>,
 }
 
@@ -219,6 +271,11 @@ pub struct Settings {
     /// from a server that predates the setting, so a client can leave it out.
     #[serde(default)]
     pub paper_size: Option<String>,
+    /// The code math is brailled in: `"nemeth"` or `"ueb"`, or an empty
+    /// string for the default of the braille's language. `None` from a
+    /// server that predates the setting, so a client can leave it out.
+    #[serde(default)]
+    pub braille_math_code: Option<String>,
     pub add_image_descriptions: bool,
     pub math: bool,
     pub notify_when_complete: bool,
@@ -277,6 +334,11 @@ pub struct SettingsUpdate {
     /// guess. A server that predates the setting ignores it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_size: Option<String>,
+    /// `"nemeth"` or `"ueb"`, or an empty string to go back to the default
+    /// of the braille's language. A server that predates the setting
+    /// ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub braille_math_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_image_descriptions: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -388,19 +450,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_format_is_in_all_once() {
+        // A format added to the enum fails to compile here until it's given
+        // a place, and then this fails until it's in ALL, so the server is
+        // told about it.
+        let place = |f: OutputFormat| match f {
+            OutputFormat::Html => 0,
+            OutputFormat::Pdf => 1,
+            OutputFormat::Epub => 2,
+            OutputFormat::Daisy => 3,
+            OutputFormat::Docx => 4,
+            OutputFormat::Brf => 5,
+            OutputFormat::Ebraille => 6,
+            OutputFormat::Mp3 => 7,
+            OutputFormat::OfflineHtml => 8,
+            OutputFormat::Mobi => 9,
+            OutputFormat::HtmlStream => 10,
+        };
+        let places: Vec<usize> = OutputFormat::ALL.iter().map(|f| place(*f)).collect();
+        assert_eq!(places, (0..OutputFormat::ALL.len()).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn output_format_as_str_and_parse_round_trip() {
-        let all = [
-            OutputFormat::Html,
-            OutputFormat::Pdf,
-            OutputFormat::Epub,
-            OutputFormat::Daisy,
-            OutputFormat::Docx,
-            OutputFormat::Brf,
-            OutputFormat::Mp3,
-            OutputFormat::OfflineHtml,
-            OutputFormat::Mobi,
-            OutputFormat::HtmlStream,
-        ];
+        let all = OutputFormat::ALL;
         for format in all {
             assert_eq!(OutputFormat::parse(format.as_str()), Some(format));
         }

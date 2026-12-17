@@ -2,7 +2,7 @@ use scribe_client::{DocumentSource, OutputFormat, ScribeClient, ScribeError, Tok
 use time::OffsetDateTime;
 use url::Url;
 use wiremock::{
-    matchers::{body_json, body_string_contains, header, method, path},
+    matchers::{body_json, body_string_contains, header, headers, method, path},
     Mock, MockServer, ResponseTemplate,
 };
 
@@ -543,6 +543,99 @@ async fn list_documents_parses_documents_with_embedded_outputs() {
     assert_eq!(documents[0].page_count, Some(3));
     assert_eq!(documents[0].outputs.len(), 1);
     assert_eq!(documents[0].outputs[0].format, OutputFormat::HtmlStream);
+}
+
+/// A row as the server sends it, in `format`.
+fn output_row(format: &str) -> serde_json::Value {
+    serde_json::json!({
+        "format": format,
+        "stage": "complete",
+        "progress": 1.0,
+        "estimated_time_remaining": null,
+        "is_preview": false
+    })
+}
+
+#[tokio::test]
+async fn requests_say_which_output_formats_the_client_knows() {
+    // The server lists only these, so it can add a format without breaking
+    // the clients that came before it.
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents"))
+        // wiremock splits the header at its commas
+        .and(headers(
+            "scribe-output-formats",
+            vec![
+                "html",
+                "pdf",
+                "epub",
+                "daisy",
+                "docx",
+                "brf",
+                "ebraille",
+                "mp3",
+                "offline_html",
+                "mobi",
+                "html_stream",
+            ],
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "documents": []
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    assert!(client.list_documents().await.unwrap().documents.is_empty());
+}
+
+#[tokio::test]
+async fn lists_leave_out_outputs_in_formats_the_client_does_not_know() {
+    // A newer server's format mustn't make every document unreadable.
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "documents": [{
+                "id": "doc-1",
+                "title": "Report",
+                "page_count": 3,
+                "inserted_at": "2026-07-08T20:04:24.000000Z",
+                "outputs": [output_row("brf"), output_row("hologram"), output_row("pdf")]
+            }]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/documents/doc-1/outputs"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "outputs": [output_row("hologram"), output_row("brf")]
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let documents = client.list_documents().await.unwrap().documents;
+    let formats: Vec<_> = documents[0].outputs.iter().map(|o| o.format).collect();
+    assert_eq!(formats, [OutputFormat::Brf, OutputFormat::Pdf]);
+    let outputs = client.list_outputs("doc-1").await.unwrap().outputs;
+    assert_eq!(outputs.len(), 1);
+    assert_eq!(outputs[0].format, OutputFormat::Brf);
+}
+
+#[tokio::test]
+async fn a_malformed_output_row_is_still_an_error() {
+    let server = MockServer::start().await;
+    let mut row = output_row("pdf");
+    row["stage"] = serde_json::json!("teleporting");
+    Mock::given(method("GET"))
+        .and(path("/api/documents/doc-1/outputs"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "outputs": [row]
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    assert!(client.list_outputs("doc-1").await.is_err());
 }
 
 #[tokio::test]

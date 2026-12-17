@@ -103,6 +103,8 @@ client.update_settings(document_id, {"large_print": True})
 
 `paper_size` is the paper large print is laid out on, `"letter"` or `"a4"`. Until someone chooses one, the server reports its guess from the account's country, and an empty string goes back to that guess. It's `None` from a server older than the setting.
 
+`braille_math_code` is the code math is brailled in, `"nemeth"` or `"ueb"`, or an empty string for the default of the braille's language, which is also what to send to go back to it. It's `None` from a server older than the setting.
+
 ## Voices and their samples
 
 `voices()` lists the text-to-speech voices by dialect, each as a `(name, short_name, has_sample)` triple. A voice whose `has_sample` is true has a short MP3 the user can listen to before choosing it, as the Scribe app lets them. `voice_sample_url(short_name)` gives its URL, which needs no token, so you can hand it straight to a media player to stream. `voice_sample(short_name)` downloads the MP3 bytes instead. Both raise `NotFoundError` when there's no sample.
@@ -117,7 +119,7 @@ client.update_settings(document_id, {"voices": {"en-US": short_name}})
 
 ## Converting to another format
 
-Creating a document starts only the `html_stream` conversion. Converting to any other format — `pdf`, `epub`, `daisy`, `docx`, `brf`, `mp3`, `offline_html`, `mobi` — happens over a **real-time channel**, not a REST call, so the server can guarantee it's subscribed to progress on whatever it just started converting.
+Creating a document starts only the `html_stream` conversion. Converting to any other format — `pdf`, `epub`, `daisy`, `docx`, `brf`, `ebraille`, `mp3`, `offline_html`, `mobi` — happens over a **real-time channel**, not a REST call, so the server can guarantee it's subscribed to progress on whatever it just started converting.
 
 The server runs one conversion of a document at a time, and `start_conversion` raises `ConversionInProgressError` while another is running. That includes the `html_stream` conversion that creating the document started, unless it turned out to be a preview, so a call straight after creating a document will normally raise it. Wait for that conversion's `"conversion_complete"` event, then call `start_conversion` again:
 

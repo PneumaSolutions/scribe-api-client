@@ -15,6 +15,7 @@ pub enum OutputFormat {
     Daisy,
     Docx,
     Brf,
+    Ebraille,
     Mp3,
     OfflineHtml,
     Mobi,
@@ -30,6 +31,7 @@ impl From<CoreOutputFormat> for OutputFormat {
             CoreOutputFormat::Daisy => Self::Daisy,
             CoreOutputFormat::Docx => Self::Docx,
             CoreOutputFormat::Brf => Self::Brf,
+            CoreOutputFormat::Ebraille => Self::Ebraille,
             CoreOutputFormat::Mp3 => Self::Mp3,
             CoreOutputFormat::OfflineHtml => Self::OfflineHtml,
             CoreOutputFormat::Mobi => Self::Mobi,
@@ -47,6 +49,7 @@ impl From<OutputFormat> for CoreOutputFormat {
             OutputFormat::Daisy => Self::Daisy,
             OutputFormat::Docx => Self::Docx,
             OutputFormat::Brf => Self::Brf,
+            OutputFormat::Ebraille => Self::Ebraille,
             OutputFormat::Mp3 => Self::Mp3,
             OutputFormat::OfflineHtml => Self::OfflineHtml,
             OutputFormat::Mobi => Self::Mobi,
@@ -284,6 +287,10 @@ pub struct Settings {
     /// guess from the user's country until one is chosen. None from a server
     /// that predates the setting, so an app can hide it.
     pub paper_size: Option<String>,
+    /// The code math is brailled in: "nemeth" or "ueb", or an empty string
+    /// for the default of the braille's language. None from a server that
+    /// predates the setting, so an app can hide it.
+    pub braille_math_code: Option<String>,
     pub add_image_descriptions: bool,
     pub math: bool,
     pub notify_when_complete: bool,
@@ -303,6 +310,7 @@ impl From<scribe_client_core::Settings> for Settings {
             braille_lines_per_page: s.braille_lines_per_page,
             large_print: s.large_print,
             paper_size: s.paper_size,
+            braille_math_code: s.braille_math_code,
             add_image_descriptions: s.add_image_descriptions,
             math: s.math,
             notify_when_complete: s.notify_when_complete,
@@ -334,6 +342,9 @@ pub struct SettingsUpdate {
     pub large_print: Option<bool>,
     /// "letter" or "a4", or an empty string to go back to the server's guess.
     pub paper_size: Option<String>,
+    /// "nemeth" or "ueb", or an empty string to go back to the default of
+    /// the braille's language.
+    pub braille_math_code: Option<String>,
     pub add_image_descriptions: Option<bool>,
     pub math: Option<bool>,
     pub notify_when_complete: Option<bool>,
@@ -353,6 +364,7 @@ impl From<SettingsUpdate> for CoreSettingsUpdate {
             braille_lines_per_page: u.braille_lines_per_page,
             large_print: u.large_print,
             paper_size: u.paper_size,
+            braille_math_code: u.braille_math_code,
             add_image_descriptions: u.add_image_descriptions,
             math: u.math,
             notify_when_complete: u.notify_when_complete,

@@ -379,6 +379,13 @@ impl PySettings {
         self.inner.paper_size.as_deref()
     }
 
+    /// `"nemeth"` or `"ueb"`, or an empty string for the default of the
+    /// braille's language; `None` from a server that predates the setting.
+    #[getter]
+    fn braille_math_code(&self) -> Option<&str> {
+        self.inner.braille_math_code.as_deref()
+    }
+
     #[getter]
     fn add_image_descriptions(&self) -> bool {
         self.inner.add_image_descriptions
