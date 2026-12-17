@@ -406,24 +406,27 @@ pub struct BillingStatus {
     /// The active subscription, or `None` if the account has none.
     pub subscription: Option<BillingSubscription>,
     /// The UUID to set as the `appAccountToken` of every App Store purchase,
-    /// so the server credits it to this account and no other.
+    /// and the `obfuscatedAccountId` of every Google Play purchase, so the
+    /// server credits it to this account and no other.
     pub app_account_token: String,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct BillingSubscription {
-    /// `"app_store"` for a subscription bought in the App Store, `"web"` for
-    /// one bought any other way, which the App Store must not be offered to
-    /// replace.
+    /// `"app_store"` for a subscription bought in the App Store,
+    /// `"google_play"` for one bought through Google Play, and `"web"` for one
+    /// bought any other way. An app must not offer to replace a subscription
+    /// another store bills.
     pub store: String,
     /// ISO 8601 UTC timestamp of the next renewal, if the server knows it.
     pub renews_at: Option<String>,
 }
 
-/// A product on sale in the App Store; `StoreKit` supplies its name and price.
+/// A product on sale in the App Store or Google Play; the store supplies its
+/// name and price.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct AppStoreProduct {
-    /// The App Store product ID to ask `StoreKit` for.
+    /// The product ID to ask the store for.
     pub id: String,
     /// `"page_pack"` or `"subscription"`. Skip any other kind.
     pub kind: String,
