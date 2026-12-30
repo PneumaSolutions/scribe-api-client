@@ -89,7 +89,7 @@ for doc in result.documents:
     for output in doc.outputs:
         print(" ", output.format, output.stage, output.progress)
 
-client.delete_document(document_id)
+client.trash_document(document_id)
 ```
 
 `list_outputs(document_id)` returns an `OutputList` for one document — `.outputs`, the same rows `list_documents()` embeds per-document without the document metadata, plus `.is_password_needed`; `get_settings`/`update_settings` read and partially update a document's conversion settings (language, TTS voice, Braille table, and so on — see `Settings`'s attributes for the full set).
@@ -216,7 +216,7 @@ All exceptions are subclasses of `ScribeApiError`:
 from scribe_client import NotFoundError
 
 try:
-    client.delete_document(document_id)
+    client.trash_document(document_id)
 except NotFoundError:
     print("already gone")
 ```
