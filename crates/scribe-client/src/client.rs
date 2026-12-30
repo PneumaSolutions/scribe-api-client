@@ -823,6 +823,49 @@ impl ScribeClient {
             .await
     }
 
+    /// Lists the Google Play products on sale, in the order to show them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ScribeError::Http`]/[`ScribeError::Api`] on request failure.
+    pub async fn google_play_products(&self) -> Result<Vec<AppStoreProduct>, ScribeError> {
+        let mut url = self.base_url.clone();
+        url.set_path("/api/google_play/products");
+        let response: AppStoreProductsResponse = self
+            .with_auth_retry(|token| self.http.get(url.clone()).bearer_auth(token))
+            .await?;
+        Ok(response.products)
+    }
+
+    /// Credits a completed Google Play purchase to the account. `product_id`
+    /// and `purchase_token` come from the Play Billing Library's `Purchase`.
+    /// The server checks the purchase with Google, then acknowledges it, or
+    /// consumes it if it's a page pack. Reporting the same purchase again is
+    /// harmless, so acknowledge or consume it in the app only once this
+    /// succeeds. Returns the billing status afterwards.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ScribeError::Api`] with code `other_account` if the purchase
+    /// was made while signed in to a different Scribe account,
+    /// `invalid_transaction` if Google doesn't confirm it, or
+    /// `store_unavailable` if the server couldn't reach Google, when trying
+    /// again later may work.
+    pub async fn submit_google_play_purchase(
+        &self,
+        product_id: &str,
+        purchase_token: &str,
+    ) -> Result<BillingStatus, ScribeError> {
+        let mut url = self.base_url.clone();
+        url.set_path("/api/google_play/purchases");
+        let body = serde_json::json!({
+            "product_id": product_id,
+            "purchase_token": purchase_token,
+        });
+        self.with_auth_retry(|token| self.http.post(url.clone()).bearer_auth(token).json(&body))
+            .await
+    }
+
     /// # Errors
     ///
     /// Returns [`ScribeError::Http`]/[`ScribeError::Api`] on request failure.

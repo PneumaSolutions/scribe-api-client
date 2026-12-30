@@ -350,6 +350,30 @@ impl FfiScribeClient {
             .map_err(Into::into)
     }
 
+    /// Lists the Google Play products on sale, in the order to show them.
+    pub fn google_play_products(&self) -> Result<Vec<AppStoreProduct>, ScribeError> {
+        runtime()
+            .block_on(self.inner.google_play_products())
+            .map(|products| products.into_iter().map(Into::into).collect())
+            .map_err(Into::into)
+    }
+
+    /// Credits a completed Google Play purchase to the account; see
+    /// `ScribeClient::submit_google_play_purchase`.
+    pub fn submit_google_play_purchase(
+        &self,
+        product_id: String,
+        purchase_token: String,
+    ) -> Result<BillingStatus, ScribeError> {
+        runtime()
+            .block_on(
+                self.inner
+                    .submit_google_play_purchase(&product_id, &purchase_token),
+            )
+            .map(Into::into)
+            .map_err(Into::into)
+    }
+
     /// Lists every language available for TTS narration.
     pub fn languages(&self) -> Result<Vec<Language>, ScribeError> {
         runtime()

@@ -2,7 +2,7 @@ use scribe_client::{DocumentSource, OutputFormat, ScribeClient, ScribeError, Tok
 use time::OffsetDateTime;
 use url::Url;
 use wiremock::{
-    matchers::{body_string_contains, header, headers, method, path},
+    matchers::{body_json, body_string_contains, header, headers, method, path},
     Mock, MockServer, ResponseTemplate,
 };
 
@@ -1102,6 +1102,78 @@ async fn submit_app_store_transaction_reports_a_purchase_made_by_another_account
         .unwrap_err();
     assert!(
         matches!(error, ScribeError::Api { status: 409, ref code, .. } if code == "other_account"),
+        "got {error:?}"
+    );
+}
+
+#[tokio::test]
+async fn google_play_products_lists_what_is_on_sale_in_the_servers_order() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/google_play/products"))
+        .and(header("authorization", "Bearer at-valid"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "products": [
+                {"id": "com.example.pages.200", "kind": "page_pack", "pages": 200},
+                {"id": "com.example.yearly", "kind": "subscription", "pages": 10000}
+            ]
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let products = client.google_play_products().await.unwrap();
+    let ids: Vec<&str> = products.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(ids, ["com.example.pages.200", "com.example.yearly"]);
+    assert_eq!(products[1].kind, "subscription");
+    assert_eq!(products[1].pages, 10_000);
+}
+
+#[tokio::test]
+async fn submit_google_play_purchase_posts_the_product_and_token_and_returns_the_new_balance() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/google_play/purchases"))
+        .and(header("authorization", "Bearer at-valid"))
+        .and(body_json(serde_json::json!({
+            "product_id": "com.example.yearly",
+            "purchase_token": "token.AO-J1Oz"
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "pages_remaining": 10000,
+            "subscription": {"store": "google_play", "renews_at": "2027-12-17T12:00:00.000000Z"},
+            "app_account_token": "6f1c9a52-3e1b-4a8e-9f5d-2b7c8e4d1a00"
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let billing = client
+        .submit_google_play_purchase("com.example.yearly", "token.AO-J1Oz")
+        .await
+        .unwrap();
+    assert_eq!(billing.pages_remaining, 10_000);
+    assert_eq!(billing.subscription.unwrap().store, "google_play");
+}
+
+#[tokio::test]
+async fn submit_google_play_purchase_reports_when_google_cannot_be_reached() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/google_play/purchases"))
+        .respond_with(ResponseTemplate::new(503).set_body_json(serde_json::json!({
+            "error": {
+                "code": "store_unavailable",
+                "message": "We couldn't confirm this purchase with Google Play. Please try again."
+            }
+        })))
+        .mount(&server)
+        .await;
+    let client = client_for(&server, valid_tokens());
+    let error = client
+        .submit_google_play_purchase("com.example.pages.200", "token")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, ScribeError::Api { status: 503, ref code, .. } if code == "store_unavailable"),
         "got {error:?}"
     );
 }
