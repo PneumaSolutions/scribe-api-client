@@ -142,6 +142,19 @@ impl PyScribeClient {
             .map_err(to_py_err)
     }
 
+    /// Submits a document for human review, with `comment` describing the
+    /// problem. The comment can't be blank: the server rejects one that is,
+    /// which raises `ScribeApiError`.
+    fn submit_document_feedback(
+        &self,
+        py: Python<'_>,
+        document_id: &str,
+        comment: &str,
+    ) -> PyResult<()> {
+        py.detach(|| runtime().block_on(self.inner.submit_document_feedback(document_id, comment)))
+            .map_err(to_py_err)
+    }
+
     /// Opens a real-time channel for `document_id`. This is the only way
     /// to start converting a format other than the `html_stream` preview
     /// that document creation already starts.

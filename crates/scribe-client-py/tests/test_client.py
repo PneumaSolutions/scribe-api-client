@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from scribe_client import (
@@ -5,6 +7,7 @@ from scribe_client import (
     ForbiddenError,
     NotFoundError,
     NotTrashedError,
+    ScribeApiError,
     ScribeClient,
     TokenSet,
 )
@@ -203,6 +206,41 @@ def test_list_trashed_documents_parses_rows(mock_server):
     assert documents[0].title == "Report"
     assert documents[0].trashed_at == "2026-08-03T13:46:26.000000Z"
     assert documents[0].permanently_delete_at == "2026-08-10T13:46:26.000000Z"
+
+
+def test_submit_document_feedback_posts_the_comment(mock_server):
+    mock_server.add_json_route("POST", "/api/documents/doc-1/feedback", 200, {"ok": True})
+    client = ScribeClient(mock_server.base_url, "test-client-id", valid_tokens())
+    assert client.submit_document_feedback("doc-1", "The table on page 2 lost its headers.") is None
+    [request] = mock_server.recorded_requests
+    assert request["method"] == "POST"
+    assert request["headers"]["authorization"] == "Bearer at-valid"
+    assert json.loads(request["body"]) == {"comment": "The table on page 2 lost its headers."}
+
+
+def test_submit_document_feedback_raises_not_found_error(mock_server):
+    mock_server.add_json_route(
+        "POST",
+        "/api/documents/missing/feedback",
+        404,
+        {"error": {"code": "not_found", "message": "We couldn't find that document."}},
+    )
+    client = ScribeClient(mock_server.base_url, "test-client-id", valid_tokens())
+    with pytest.raises(NotFoundError):
+        client.submit_document_feedback("missing", "The headings are wrong.")
+
+
+def test_submit_document_feedback_raises_when_the_comment_is_blank(mock_server):
+    message = "Please enter a comment before submitting."
+    mock_server.add_json_route(
+        "POST",
+        "/api/documents/doc-1/feedback",
+        422,
+        {"error": {"code": "validation_failed", "message": message}},
+    )
+    client = ScribeClient(mock_server.base_url, "test-client-id", valid_tokens())
+    with pytest.raises(ScribeApiError, match=message):
+        client.submit_document_feedback("doc-1", " ")
 
 
 def test_list_outputs_parses_in_progress_and_complete_rows(mock_server):

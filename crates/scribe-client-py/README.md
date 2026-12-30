@@ -169,6 +169,16 @@ Calling `start_conversion` for a format that's already complete just returns tha
 
 Joining the channel also delivers events for any formats that were already converting (or complete) when you joined — including incomplete *parent* formats. (Most formats are rendered from the `html` output, and `daisy` is additionally assembled from `mp3`; the server subscribes you to those automatically when they're not finished yet.) Filter on `event["format"]` if you only care about one format at a time, as in the example above.
 
+## Sending feedback on a document
+
+When a conversion comes out wrong, `submit_document_feedback(document_id, comment)` sends the document to the Scribe team for review, with a comment describing the problem. Please offer this in your app: it's how the team finds out what to improve.
+
+```python
+client.submit_document_feedback(document_id, "The table on page 2 lost its headers.")
+```
+
+People on the Scribe team will look at the document itself, not just the comment, so let the user know that before you send it. The comment can't be blank; the server rejects one that is, which raises `ScribeApiError`.
+
 ## Password-protected documents
 
 A protected PDF can't be converted until its password is supplied. The server reports this in three places: `password_required` is pushed as soon as you join the channel, `start_conversion` raises `PasswordRequiredError` rather than queueing work that can only fail, and `is_password_needed` is set on the document in `list_documents()` and `list_outputs()`.
